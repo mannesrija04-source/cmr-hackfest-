@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --forest-green: #1b4332;
+    --leaf-green: #2d6a4f;
+    --mint-green: #52b788;
+    --soft-mint: #d8f3dc;
+    --bg-canvas: #f4faf6;
+  }
+
+  html {
+    font-family:
+      'Plus Jakarta Sans',
+      'Noto Sans Telugu',
+      'Noto Sans Devanagari',
+      'Noto Sans Tamil',
+      'Noto Sans Kannada',
+      'Noto Sans Malayalam',
+      system-ui,
+      -apple-system,
+      sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: linear-gradient(160deg, #f7fcf8 0%, #eef8f1 50%, #f4faf6 100%);
+    color: #132a1e;
+    min-height: 100vh;
+  }
+}
+
+@keyframes floatLeaf {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(8deg);
+  }
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 26px 8px rgba(245, 158, 11, 0.55);
+  }
+}
+
+@keyframes waterDrop {
+  0% {
+    transform: translateY(-4px) scale(0.92);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateY(4px) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(10px) scale(0.9);
+    opacity: 0.3;
+  }
+}
+
+.animate-float-leaf {
+  animation: floatLeaf 5.5s ease-in-out infinite;
+}
+
+.animate-spin-fan {
+  animation: spinSlow 1.15s linear infinite;
+}
+
+.animate-light-glow {
+  animation: pulseGlow 2.2s ease-in-out infinite;
+}
+
+.animate-water-drop {
+  animation: waterDrop 1.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-leaf,
+  .animate-spin-fan,
+  .animate-light-glow,
+  .animate-water-drop {
+    animation: none !important;
+  }
+}
