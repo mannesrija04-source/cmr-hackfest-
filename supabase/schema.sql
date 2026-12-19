@@ -14,14 +14,17 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
+drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile"
   on public.profiles for select
   using (auth.uid() = id);
 
+drop policy if exists "Users can upsert own profile" on public.profiles;
 create policy "Users can upsert own profile"
   on public.profiles for insert
   with check (auth.uid() = id);
 
+drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile"
   on public.profiles for update
   using (auth.uid() = id);
@@ -41,10 +44,12 @@ create table if not exists public.sensor_history (
 
 alter table public.sensor_history enable row level security;
 
+drop policy if exists "Users can view own sensor history" on public.sensor_history;
 create policy "Users can view own sensor history"
   on public.sensor_history for select
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can insert own sensor history" on public.sensor_history;
 create policy "Users can insert own sensor history"
   on public.sensor_history for insert
   with check (auth.uid() = user_id);
