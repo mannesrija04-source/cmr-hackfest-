@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
 import { AlertTriangle, CheckCheck, CheckCircle2, OctagonAlert, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useGreenhouse } from '../context/GreenhouseContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useGreenhouse } from '../hooks/useGreenhouse';
+import { useLanguage } from '../hooks/useLanguage';
 import type { AlertSeverity } from '../types';
 import { resolveTranslationKey } from '../utils/i18nPath';
 

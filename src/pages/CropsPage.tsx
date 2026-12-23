@@ -1,15 +1,24 @@
 import { motion } from 'framer-motion';
-import { Check, CheckCircle2, Edit3, Plus, RotateCcw, Save, Sparkles } from 'lucide-react';
+import { Check, CheckCircle2, Edit3, Loader2, Plus, RotateCcw, Save, Sparkles, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useGreenhouse } from '../context/GreenhouseContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useGreenhouse } from '../hooks/useGreenhouse';
+import { useLanguage } from '../hooks/useLanguage';
 import type { CropProfile } from '../types';
 import { resolveTranslationKey } from '../utils/i18nPath';
 
 export function CropsPage() {
   const { t } = useLanguage();
-  const { crops, activeCrop, selectCrop, saveCropRecipe, resetCropPreset, addCustomCrop } =
-    useGreenhouse();
+  const {
+    crops,
+    activeCrop,
+    dbLoading,
+    dbError,
+    clearDbError,
+    selectCrop,
+    saveCropRecipe,
+    resetCropPreset,
+    addCustomCrop,
+  } = useGreenhouse();
 
   const [editingCrop, setEditingCrop] = useState<CropProfile | null>(null);
   const [showAddCustom, setShowAddCustom] = useState(false);
@@ -73,6 +82,25 @@ export function CropsPage() {
           {t.crops.addCustomBtn}
         </button>
       </div>
+
+      {dbLoading && (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm font-semibold text-emerald-900">
+          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
+          <span>Syncing crop climate settings with Supabase...</span>
+        </div>
+      )}
+
+      {dbError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-sm font-semibold text-red-900"
+        >
+          <span>{dbError}</span>
+          <button type="button" onClick={clearDbError} className="rounded-lg p-1 hover:bg-red-100">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {savedBanner && (
         <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-bold text-emerald-900">

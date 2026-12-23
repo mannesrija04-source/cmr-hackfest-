@@ -1,28 +1,39 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, Eye, EyeOff, Lock, LogIn, Mail, Sprout } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, LogIn, Mail, Sprout } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LanguageSelector } from '../components/LanguageSelector';
-import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { getRememberedIdentifier } from '../services/authService';
 import { resolveTranslationKey } from '../utils/i18nPath';
+
+interface LoginLocationState {
+  verifiedEmail?: string;
+  emailVerifiedBanner?: boolean;
+}
 
 export function LoginPage() {
   const { t } = useLanguage();
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = (location.state as LoginLocationState | null) ?? null;
 
-  const [identifier, setIdentifier] = useState(() => getRememberedIdentifier());
+  const [identifier, setIdentifier] = useState(
+    () => locationState?.verifiedEmail || getRememberedIdentifier(),
+  );
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(() => Boolean(getRememberedIdentifier()));
   const [error, setError] = useState('');
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    setUnverifiedEmail('');
     if (!identifier.trim() || !password) {
       setError(t.auth.errRequired);
       return;
@@ -34,7 +45,10 @@ export function LoginPage() {
       if (res.ok) {
         navigate('/dashboard');
       } else {
-        setError(resolveTranslationKey(t, res.errorKey ?? 'auth.errLoginFailed'));
+        if (res.needsEmailVerification) {
+          setUnverifiedEmail(res.pendingEmail || identifier.trim());
+        }
+        setError(res.errorMessage || resolveTranslationKey(t, res.errorKey ?? 'auth.errLoginFailed'));
       }
     } finally {
       setSubmitting(false);
@@ -67,12 +81,31 @@ export function LoginPage() {
           <p className="mt-1.5 text-sm text-emerald-950/70">{t.auth.loginSubtitle}</p>
         </div>
 
+        {locationState?.emailVerifiedBanner && !error && (
+          <div
+            role="status"
+            className="mt-5 flex items-start gap-2.5 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900"
+          >
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+            <span>{t.auth.otpVerifiedSuccess}</span>
+          </div>
+        )}
+
         {error && (
           <div
             role="alert"
-            className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800"
+            className="mt-5 space-y-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800"
           >
-            {error}
+            <p>{error}</p>
+            {unverifiedEmail && (
+              <Link
+                to="/verify-otp"
+                state={{ email: unverifiedEmail }}
+                className="inline-block font-extrabold text-[#1B4332] underline"
+              >
+                {t.auth.goToVerifyOtp} →
+              </Link>
+            )}
           </div>
         )}
 

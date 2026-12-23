@@ -6,15 +6,17 @@ import type {
   Esp32EndpointSettings,
   Esp32SettingsRequest,
 } from '../types';
+import { isSupabaseConfigured } from './supabaseClient';
 
 const ESP_SETTINGS_KEY = 'agrismart_esp32_settings_v1';
 const LAST_SAVED_DATA_KEY = 'agrismart_last_esp32_data_v1';
 
 export const DEFAULT_ESP_SETTINGS: Esp32EndpointSettings = {
   baseUrl: 'http://192.168.4.1',
-  connectionMode: 'simulator', // Can be switched to 'live' anytime in Settings for real ESP32 SoftAP
+  // Default to live hardware/cloud mode when Supabase is configured so simulated values never overwrite real readings
+  connectionMode: isSupabaseConfigured ? 'live' : 'simulator',
   pollIntervalMs: 4000,
-  cloudSyncEnabled: false,
+  cloudSyncEnabled: isSupabaseConfigured,
 };
 
 export function loadEspSettings(): Esp32EndpointSettings {

@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
 import { CheckCircle2, MapPin, Save, ShieldCheck, Sprout, User } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import type { LanguageCode } from '../types';
 

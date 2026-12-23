@@ -1,32 +1,9 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AuthContext, type AuthContextValue } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { authService, type SignUpPayload } from '../services/authService';
+import { supabase } from '../services/supabaseClient';
 import type { LanguageCode, UserProfile } from '../types';
-import { useLanguage } from './LanguageContext';
-
-interface AuthContextValue {
-  user: UserProfile | null;
-  authLoading: boolean;
-  isCloudAuth: boolean;
-  login: (
-    identifier: string,
-    password: string,
-    rememberMe: boolean,
-  ) => Promise<{ ok: boolean; errorKey?: string }>;
-  signUp: (payload: SignUpPayload) => Promise<{ ok: boolean; errorKey?: string }>;
-  logout: () => Promise<void>;
-  updateProfile: (updated: UserProfile) => Promise<UserProfile>;
-  syncLanguageToProfile: (lang: LanguageCode) => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -47,8 +24,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         if (active) setAuthLoading(false);
       });
+
+    if (!supabase) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        setUser(null);
+        return;
+      }
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        const path = window.location.pathname;
+        if (path === '/verify-otp' || path === '/reset-password') {
+          return;
+        }
+        void authService.getCurrentSessionUser().then((sessionUser) => {
+          if (!active) return;
+          setUser(sessionUser);
+          if (sessionUser?.language) {
+            setLanguage(sessionUser.language);
+          }
+        });
+      }
+    });
+
     return () => {
       active = false;
+      subscription.unsubscribe();
     };
   }, [setLanguage]);
 
@@ -60,7 +68,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLanguage(res.user.language);
         return { ok: true };
       }
-      return { ok: false, errorKey: res.errorKey };
+      return {
+        ok: false,
+        errorKey: res.errorKey,
+        errorMessage: res.errorMessage,
+        needsEmailVerification: res.needsEmailVerification,
+        pendingEmail: res.pendingEmail,
+      };
     },
     [setLanguage],
   );
@@ -71,9 +85,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.user) {
         setUser(res.user);
         setLanguage(res.user.language);
-        return { ok: true };
+        return { ok: true, needsEmailConfirmation: false };
       }
-      return { ok: false, errorKey: res.errorKey };
+      if (res.needsEmailConfirmation) {
+        return {
+          ok: true,
+          needsEmailConfirmation: true,
+          pendingEmail: res.pendingEmail,
+        };
+      }
+      return {
+        ok: false,
+        errorKey: res.errorKey,
+        errorMessage: res.errorMessage,
+        isRateLimited: res.isRateLimited,
+        retryAfterSeconds: res.retryAfterSeconds,
+      };
     },
     [setLanguage],
   );
@@ -116,10 +143,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
-  return ctx;
 }

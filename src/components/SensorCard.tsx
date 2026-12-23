@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
-import { useLanguage } from '../context/LanguageContext';
+import { useLanguage } from '../hooks/useLanguage';
 import type { AlertSeverity } from '../types';
 
 interface SensorCardProps {
@@ -16,6 +16,7 @@ interface SensorCardProps {
   accentColor: string;
   targetHint: string;
   isLoading?: boolean;
+  hasValue?: boolean;
 }
 
 export function SensorCard({
@@ -30,6 +31,7 @@ export function SensorCard({
   accentColor,
   targetHint,
   isLoading = false,
+  hasValue = true,
 }: SensorCardProps) {
   const { t } = useLanguage();
 
@@ -46,7 +48,7 @@ export function SensorCard({
     );
   }
 
-  const clamped = Math.min(100, Math.max(0, percent));
+  const clamped = hasValue ? Math.min(100, Math.max(0, percent)) : 0;
   const statusStyles: Record<AlertSeverity, { badge: string; dot: string; label: string }> = {
     normal: {
       badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -121,9 +123,9 @@ export function SensorCard({
           className="flex items-baseline gap-1.5"
         >
           <span className="text-3xl font-extrabold tracking-tight text-emerald-950 sm:text-4xl">
-            {value.toLocaleString()}
+            {hasValue ? value.toLocaleString() : '—'}
           </span>
-          <span className="text-base font-bold text-emerald-700">{unit}</span>
+          <span className="text-base font-bold text-emerald-700">{hasValue ? unit : ''}</span>
         </motion.div>
 
         {variant === 'gauge' ? (

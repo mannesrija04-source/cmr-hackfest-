@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   Mail,
   Phone,
@@ -13,12 +14,12 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LanguageSelector } from '../components/LanguageSelector';
-import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
-import { validatePasswordStrength } from '../services/authService';
+import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
+import { getSignUpCooldownSeconds, validatePasswordStrength } from '../services/authService';
 import { resolveTranslationKey } from '../utils/i18nPath';
 
 export function SignUpPage() {
@@ -37,6 +38,17 @@ export function SignUpPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [signupCompleted, setSignupCompleted] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(() => getSignUpCooldownSeconds());
+  const submitLockRef = useRef(false);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
 
   const strength = validatePasswordStrength(password);
   const passwordsMatch = password.length > 0 && password === confirmPassword;
@@ -61,6 +73,10 @@ export function SignUpPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || submitting || signupCompleted || cooldownSeconds > 0) {
+      return;
+    }
+
     setError('');
     setSuccessMsg('');
 
@@ -96,6 +112,7 @@ export function SignUpPage() {
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const res = await signUp({
@@ -107,14 +124,35 @@ export function SignUpPage() {
       });
 
       if (res.ok) {
-        setSuccessMsg(t.auth.signupSuccess);
-        window.setTimeout(() => {
-          navigate('/dashboard');
-        }, 900);
+        setSignupCompleted(true);
+        if (res.needsEmailConfirmation) {
+          const targetEmail = res.pendingEmail || email.trim().toLowerCase();
+          setSuccessMsg(
+            `${t.auth.signupSuccess} Please enter the 6-digit OTP sent to ${targetEmail}.`,
+          );
+          window.setTimeout(() => {
+            navigate('/verify-otp', {
+              state: { email: targetEmail },
+            });
+          }, 900);
+        } else {
+          setSuccessMsg(t.auth.signupSuccess);
+          window.setTimeout(() => {
+            navigate('/dashboard');
+          }, 900);
+        }
       } else {
-        setError(resolveTranslationKey(t, res.errorKey ?? 'auth.errLoginFailed'));
+        if (res.isRateLimited) {
+          setCooldownSeconds(res.retryAfterSeconds ?? 60);
+          setError(t.auth.errEmailRateLimit);
+        } else {
+          setError(
+            res.errorMessage || resolveTranslationKey(t, res.errorKey ?? 'auth.errLoginFailed'),
+          );
+        }
       }
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -325,11 +363,20 @@ export function SignUpPage() {
 
           <button
             type="submit"
-            disabled={submitting}
-            className="mt-2 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1B4332] px-5 py-3 text-base font-bold text-white shadow-md transition hover:bg-[#143326] disabled:opacity-60"
+            disabled={submitting || signupCompleted || cooldownSeconds > 0}
+            aria-busy={submitting}
+            className="mt-2 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1B4332] px-5 py-3 text-base font-bold text-white shadow-md transition hover:bg-[#143326] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <UserPlus className="h-5 w-5" />
-            {submitting ? t.common.loading : t.auth.signupBtn}
+            {submitting ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <UserPlus className="h-5 w-5" />
+            )}
+            {submitting
+              ? t.auth.creatingAccount
+              : cooldownSeconds > 0
+                ? `${t.auth.signupBtn} (${cooldownSeconds}s)`
+                : t.auth.signupBtn}
           </button>
         </form>
 

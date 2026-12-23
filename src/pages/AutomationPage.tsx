@@ -4,15 +4,17 @@ import {
   Bot,
   CheckCircle2,
   Hand,
+  Loader2,
   OctagonAlert,
   Save,
   ShieldAlert,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { EquipmentCard } from '../components/EquipmentCard';
-import { useGreenhouse } from '../context/GreenhouseContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useGreenhouse } from '../hooks/useGreenhouse';
+import { useLanguage } from '../hooks/useLanguage';
 import { resolveTranslationKey } from '../utils/i18nPath';
 
 export function AutomationPage() {
@@ -23,6 +25,9 @@ export function AutomationPage() {
     automation,
     connectionStatus,
     autoLogs,
+    dbLoading,
+    dbError,
+    clearDbError,
     setControlMode,
     toggleEquipment,
     saveAutomationConfig,
@@ -60,6 +65,25 @@ export function AutomationPage() {
         </h1>
         <p className="mt-1 text-sm text-emerald-950/70">{t.automation.subtitle}</p>
       </div>
+
+      {dbLoading && (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm font-semibold text-emerald-900">
+          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
+          <span>Syncing automation settings with Supabase...</span>
+        </div>
+      )}
+
+      {dbError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-sm font-semibold text-red-900"
+        >
+          <span>{dbError}</span>
+          <button type="button" onClick={clearDbError} className="rounded-lg p-1 hover:bg-red-100">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {savedMsg && (
         <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-bold text-emerald-900">

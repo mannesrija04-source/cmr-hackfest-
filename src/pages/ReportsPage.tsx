@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { CheckCircle2, Download } from 'lucide-react';
+import { CheckCircle2, Download, Loader2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   Area,
@@ -15,20 +15,23 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { useGreenhouse } from '../context/GreenhouseContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useGreenhouse } from '../hooks/useGreenhouse';
+import { useLanguage } from '../hooks/useLanguage';
 import { buildPeriodDataset, exportHistoryToCsv } from '../services/historyService';
 
 export function ReportsPage() {
   const { t } = useLanguage();
-  const { history } = useGreenhouse();
+  const { history, dbLoading, dbError, clearDbError } = useGreenhouse();
   const [range, setRange] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [csvNotice, setCsvNotice] = useState('');
 
   const dataset = useMemo(() => buildPeriodDataset(history, range), [history, range]);
 
   const averages = useMemo(() => {
-    const count = Math.max(1, dataset.length);
+    if (dataset.length === 0) {
+      return { temp: '—', hum: '—', light: '—', soil: '—' };
+    }
+    const count = dataset.length;
     const sums = dataset.reduce(
       (acc, p) => ({
         temp: acc.temp + p.temperature,
@@ -39,10 +42,10 @@ export function ReportsPage() {
       { temp: 0, hum: 0, light: 0, soil: 0 },
     );
     return {
-      temp: (sums.temp / count).toFixed(1),
-      hum: Math.round(sums.hum / count),
-      light: Math.round(sums.light / count).toLocaleString(),
-      soil: Math.round(sums.soil / count),
+      temp: `${(sums.temp / count).toFixed(1)} °C`,
+      hum: `${Math.round(sums.hum / count)} %`,
+      light: `${Math.round(sums.light / count).toLocaleString()} lux`,
+      soil: `${Math.round(sums.soil / count)} %`,
     };
   }, [dataset]);
 
@@ -73,6 +76,25 @@ export function ReportsPage() {
           {t.reports.downloadCsv}
         </button>
       </div>
+
+      {dbLoading && (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm font-semibold text-emerald-900">
+          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
+          <span>Loading historical greenhouse readings from Supabase...</span>
+        </div>
+      )}
+
+      {dbError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-sm font-semibold text-red-900"
+        >
+          <span>{dbError}</span>
+          <button type="button" onClick={clearDbError} className="rounded-lg p-1 hover:bg-red-100">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {csvNotice && (
         <div className="flex items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-sm font-bold text-emerald-900">
@@ -109,23 +131,35 @@ export function ReportsPage() {
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold text-emerald-800/70">{t.reports.avgTemp}</p>
-          <p className="mt-1 text-2xl font-extrabold text-rose-600">{averages.temp} °C</p>
+          <p className="mt-1 text-2xl font-extrabold text-rose-600">{averages.temp}</p>
         </div>
         <div className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold text-emerald-800/70">{t.reports.avgHumidity}</p>
-          <p className="mt-1 text-2xl font-extrabold text-sky-600">{averages.hum} %</p>
+          <p className="mt-1 text-2xl font-extrabold text-sky-600">{averages.hum}</p>
         </div>
         <div className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold text-emerald-800/70">{t.reports.avgLight}</p>
-          <p className="mt-1 text-2xl font-extrabold text-amber-600">{averages.light} lux</p>
+          <p className="mt-1 text-2xl font-extrabold text-amber-600">{averages.light}</p>
         </div>
         <div className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold text-emerald-800/70">{t.reports.avgSoil}</p>
-          <p className="mt-1 text-2xl font-extrabold text-emerald-700">{averages.soil} %</p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-700">{averages.soil}</p>
         </div>
       </div>
 
-      {/* Temperature & Humidity Chart */}
+      {dataset.length === 0 ? (
+        <div className="rounded-3xl border border-emerald-100 bg-white p-10 text-center shadow-sm">
+          <p className="text-lg font-extrabold text-[#132A1E]">
+            No greenhouse readings recorded yet
+          </p>
+          <p className="mt-2 text-sm text-emerald-950/70">
+            Real readings from your ESP32 hardware or Supabase database will appear here
+            automatically.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Temperature & Humidity Chart */}
       <section className="rounded-3xl border border-emerald-100 bg-white p-5 shadow-sm">
         <h2 className="mb-4 text-lg font-extrabold text-[#132A1E]">{t.reports.envTrends}</h2>
         <div className="h-72 w-full">
@@ -223,6 +257,49 @@ export function ReportsPage() {
           </ResponsiveContainer>
         </div>
       </section>
+
+      {/* Historical Readings Table */}
+      <section className="rounded-3xl border border-emerald-100 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-lg font-extrabold text-[#132A1E]">
+          Historical Sensor Readings
+        </h2>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-emerald-100 text-xs font-extrabold uppercase text-emerald-900/70">
+                <th className="py-2.5 pr-4">Time</th>
+                <th className="py-2.5 pr-4">{t.dashboard.temperature}</th>
+                <th className="py-2.5 pr-4">{t.dashboard.humidity}</th>
+                <th className="py-2.5 pr-4">{t.dashboard.lightIntensity}</th>
+                <th className="py-2.5 pr-4">{t.dashboard.soilMoisture}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-emerald-50">
+              {dataset
+                .slice()
+                .reverse()
+                .slice(0, 15)
+                .map((row) => (
+                  <tr key={row.timestamp} className="hover:bg-emerald-50/40">
+                    <td className="py-2.5 pr-4 font-medium text-emerald-950/80">
+                      {new Date(row.timestamp).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 pr-4 font-bold text-rose-600">{row.temperature} °C</td>
+                    <td className="py-2.5 pr-4 font-bold text-sky-600">{row.humidity} %</td>
+                    <td className="py-2.5 pr-4 font-bold text-amber-600">
+                      {row.light.toLocaleString()} lux
+                    </td>
+                    <td className="py-2.5 pr-4 font-bold text-emerald-700">
+                      {row.soilMoisture} %
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+        </>
+      )}
     </motion.div>
   );
 }

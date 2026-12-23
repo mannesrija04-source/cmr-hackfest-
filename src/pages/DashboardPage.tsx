@@ -3,7 +3,10 @@ import {
   AlertTriangle,
   Bell,
   Clock,
+  CloudUpload,
+  Cpu,
   Droplet,
+  Loader2,
   OctagonAlert,
   RefreshCw,
   ShieldAlert,
@@ -13,34 +16,46 @@ import {
   Volume2,
   VolumeX,
   Waves,
+  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EquipmentCard } from '../components/EquipmentCard';
 import { SensorCard } from '../components/SensorCard';
-import { useGreenhouse } from '../context/GreenhouseContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../hooks/useAuth';
+import { useGreenhouse } from '../hooks/useGreenhouse';
+import { useLanguage } from '../hooks/useLanguage';
 import { isSpeechSupported, speakText, stopSpeaking } from '../services/speechService';
 import type { AlertSeverity } from '../types';
 import { resolveTranslationKey } from '../utils/i18nPath';
 
 export function DashboardPage() {
   const { t, language, format } = useLanguage();
+  const { user, isCloudAuth } = useAuth();
   const {
     sensorReading,
+    hasReadings,
+    readingSource,
     equipment,
     automation,
     activeCrop,
+    espSettings,
     connectionStatus,
     lastUpdated,
     isInitialLoading,
+    dbLoading,
+    dbError,
+    dbSyncedAt,
     alerts,
     autoLogs,
     history,
     toggleEquipment,
     setControlMode,
     triggerEmergencyStop,
+    toggleSimulator,
     refreshNow,
+    syncReadingNow,
+    clearDbError,
   } = useGreenhouse();
 
   const [speaking, setSpeaking] = useState(false);
@@ -51,29 +66,33 @@ export function DashboardPage() {
 
   const activeAlerts = useMemo(() => alerts.filter((a) => !a.acknowledged), [alerts]);
 
-  const tempStatus: AlertSeverity =
-    sensorReading.temperature > automation.maxTemp + 2
+  const tempStatus: AlertSeverity = !hasReadings
+    ? 'normal'
+    : sensorReading.temperature > automation.maxTemp + 2
       ? 'critical'
       : sensorReading.temperature > automation.maxTemp || sensorReading.temperature < automation.minTemp
         ? 'warning'
         : 'normal';
 
-  const humStatus: AlertSeverity =
-    sensorReading.humidity < automation.minHumidity - 10
+  const humStatus: AlertSeverity = !hasReadings
+    ? 'normal'
+    : sensorReading.humidity < automation.minHumidity - 10
       ? 'critical'
       : sensorReading.humidity < automation.minHumidity || sensorReading.humidity > automation.maxHumidity
         ? 'warning'
         : 'normal';
 
-  const lightStatus: AlertSeverity =
-    sensorReading.light < automation.lightTarget * 0.4
+  const lightStatus: AlertSeverity = !hasReadings
+    ? 'normal'
+    : sensorReading.light < automation.lightTarget * 0.4
       ? 'critical'
       : sensorReading.light < automation.lightTarget * 0.7
         ? 'warning'
         : 'normal';
 
-  const soilStatus: AlertSeverity =
-    sensorReading.soilMoisture < automation.soilTarget - 12
+  const soilStatus: AlertSeverity = !hasReadings
+    ? 'normal'
+    : sensorReading.soilMoisture < automation.soilTarget - 12
       ? 'critical'
       : sensorReading.soilMoisture < automation.soilTarget - 4
         ? 'warning'
@@ -113,10 +132,43 @@ export function DashboardPage() {
       {/* Top Action & Title Bar */}
       <div className="flex flex-col justify-between gap-4 rounded-3xl border border-emerald-100 bg-white/95 p-5 shadow-sm md:flex-row md:items-center">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#132A1E] sm:text-3xl">
-            {t.dashboard.title}
-          </h1>
-          <p className="mt-1 text-sm text-emerald-950/70">{t.dashboard.subtitle}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-extrabold text-[#132A1E] sm:text-3xl">
+              {t.dashboard.title}
+            </h1>
+            {user && (
+              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900">
+                {user.farmName || user.fullName}
+              </span>
+            )}
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                readingSource === 'simulator'
+                  ? 'bg-teal-100 text-teal-900'
+                  : readingSource === 'esp32'
+                    ? 'bg-emerald-600 text-white'
+                    : readingSource === 'supabase'
+                      ? 'bg-sky-100 text-sky-900'
+                      : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {readingSource === 'simulator'
+                ? 'Simulated Demo'
+                : readingSource === 'esp32'
+                  ? 'ESP32 Live'
+                  : readingSource === 'supabase'
+                    ? 'Supabase Cloud'
+                    : readingSource === 'cache'
+                      ? 'Cached Reading'
+                      : 'Waiting for Readings'}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-emerald-950/70">
+            {t.dashboard.subtitle}
+            {isCloudAuth && dbSyncedAt
+              ? ` · Cloud synced ${new Date(dbSyncedAt).toLocaleTimeString()}`
+              : ''}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -144,6 +196,35 @@ export function DashboardPage() {
             {t.dashboard.refreshNow}
           </button>
 
+          {isCloudAuth && (
+            <button
+              type="button"
+              disabled={dbLoading || !hasReadings}
+              onClick={() => void syncReadingNow()}
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-950 transition hover:bg-emerald-100 disabled:opacity-60"
+            >
+              {dbLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CloudUpload className="h-4 w-4" />
+              )}
+              Save Reading
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => toggleSimulator(espSettings.connectionMode !== 'simulator')}
+            className={`inline-flex min-h-[48px] items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-bold transition ${
+              espSettings.connectionMode === 'simulator'
+                ? 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700'
+                : 'border-emerald-200 bg-white text-emerald-950 hover:bg-emerald-50'
+            }`}
+          >
+            <Cpu className="h-4 w-4" />
+            {espSettings.connectionMode === 'simulator' ? 'Simulator: ON' : 'Simulator: OFF'}
+          </button>
+
           <button
             type="button"
             onClick={() => void triggerEmergencyStop(!automation.emergencyStop)}
@@ -158,6 +239,31 @@ export function DashboardPage() {
           </button>
         </div>
       </div>
+
+      {/* Supabase Loading / Error Feedback */}
+      {dbLoading && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
+          <span>Syncing your greenhouse readings & settings with Supabase...</span>
+        </div>
+      )}
+
+      {dbError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900"
+        >
+          <span>{dbError}</span>
+          <button
+            type="button"
+            onClick={clearDbError}
+            className="rounded-lg p-1 text-red-800 hover:bg-red-100"
+            aria-label={t.common.close}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Emergency Stop Banner */}
       {automation.emergencyStop && (
@@ -176,11 +282,31 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* Offline Cached Data Banner */}
-      {connectionStatus === 'disconnected' && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
-          <AlertTriangle className="h-6 w-6 shrink-0 text-amber-600" />
-          <p className="text-sm font-semibold">{t.dashboard.offlineBanner}</p>
+      {/* Offline Cached Data Banner — only shown when hardware dropped and no cloud readings exist */}
+      {connectionStatus === 'disconnected' &&
+        readingSource !== 'supabase' &&
+        espSettings.connectionMode === 'live' &&
+        !isCloudAuth && (
+          <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+            <AlertTriangle className="h-6 w-6 shrink-0 text-amber-600" />
+            <p className="text-sm font-semibold">{t.dashboard.offlineBanner}</p>
+          </div>
+        )}
+
+      {/* Simulator Notice Banner */}
+      {readingSource === 'simulator' && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50/90 px-4 py-3 text-sm font-semibold text-teal-950">
+          <span>
+            Virtual Simulator is active for demo testing. Simulated values will not overwrite your
+            real ESP32 or Supabase readings automatically.
+          </span>
+          <button
+            type="button"
+            onClick={() => toggleSimulator(false)}
+            className="shrink-0 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-800"
+          >
+            Disable
+          </button>
         </div>
       )}
 
@@ -229,7 +355,7 @@ export function DashboardPage() {
           <div>
             <p className="text-xs font-semibold text-emerald-800/70">{t.dashboard.lastUpdated}</p>
             <p className="text-sm font-extrabold text-[#132A1E]">
-              {new Date(lastUpdated).toLocaleTimeString()}
+              {hasReadings ? new Date(lastUpdated).toLocaleTimeString() : '—'}
             </p>
           </div>
         </div>
@@ -278,6 +404,7 @@ export function DashboardPage() {
           accentColor="#E11D48"
           targetHint={`${automation.minTemp}–${automation.maxTemp}°C`}
           isLoading={isInitialLoading}
+          hasValue={hasReadings}
         />
 
         <SensorCard
@@ -292,6 +419,7 @@ export function DashboardPage() {
           accentColor="#0284C7"
           targetHint={`${automation.minHumidity}–${automation.maxHumidity}%`}
           isLoading={isInitialLoading}
+          hasValue={hasReadings}
         />
 
         <SensorCard
@@ -306,6 +434,7 @@ export function DashboardPage() {
           accentColor="#D97706"
           targetHint={`≥ ${automation.lightTarget.toLocaleString()} lux`}
           isLoading={isInitialLoading}
+          hasValue={hasReadings}
         />
 
         <SensorCard
@@ -320,6 +449,7 @@ export function DashboardPage() {
           accentColor="#15803D"
           targetHint={`≥ ${automation.soilTarget}%`}
           isLoading={isInitialLoading}
+          hasValue={hasReadings}
         />
       </div>
 

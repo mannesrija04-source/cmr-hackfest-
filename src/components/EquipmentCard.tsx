@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Droplets, Fan, Lightbulb, Power } from 'lucide-react';
-import { useLanguage } from '../context/LanguageContext';
+import { useLanguage } from '../hooks/useLanguage';
 
 interface EquipmentCardProps {
   device: 'fan' | 'pump' | 'growLight';

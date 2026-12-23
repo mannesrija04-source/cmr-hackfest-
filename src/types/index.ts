@@ -39,6 +39,8 @@ export type Esp32ConnectionMode = 'live' | 'simulator';
 
 export type Esp32ConnectionStatus = 'connected' | 'connecting' | 'disconnected' | 'simulated';
 
+export type ReadingSource = 'supabase' | 'esp32' | 'simulator' | 'cache' | 'none';
+
 export interface Esp32DataResponse {
   temperature: number;
   humidity: number;

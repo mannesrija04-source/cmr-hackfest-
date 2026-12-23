@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
 import { CheckCircle2, Cpu, Radio, Save, Trash2, Wifi, WifiOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useGreenhouse } from '../context/GreenhouseContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useGreenhouse } from '../hooks/useGreenhouse';
+import { useLanguage } from '../hooks/useLanguage';
 import { esp32Service } from '../services/esp32Service';
 import type { Esp32ConnectionMode } from '../types';
 
@@ -104,6 +104,10 @@ export function SettingsPage() {
               <span>{t.settings.simulatorMode}</span>
             </button>
           </div>
+          <p className="mt-2 text-xs text-emerald-900/70">
+            Simulator mode generates demo sensor readings locally and will never overwrite your
+            real ESP32 or Supabase readings.
+          </p>
         </div>
 
         <div>

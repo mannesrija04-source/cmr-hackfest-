@@ -16,8 +16,8 @@ import { Link } from 'react-router-dom';
 import { FloatingLeaves } from '../components/FloatingLeaves';
 import { GreenhouseIllustration } from '../components/GreenhouseIllustration';
 import { LanguageSelector } from '../components/LanguageSelector';
-import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 
 export function LandingPage() {
   const { t } = useLanguage();
